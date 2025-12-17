@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Kalimotxo</title>
+    
+    <!-- SCRIPT INLINE - Verifica token ANTES de cargar HTML -->
+    <script>
+        (function() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.replace('/login.html');
+            }
+        })();
+    </script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body style="overflow: hidden;">
+    
+    <!-- PANTALLA DE CARGA (Se muestra primero) -->
+    <div id="loading-screen" style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100vh;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+    ">
+        <div style="text-align: center; color: white;">
+            <div style="
+                border: 4px solid rgba(255,255,255,0.3);
+                border-top: 4px solid white;
+                border-radius: 50%;
+                width: 50px;
+                height: 50px;
+                animation: spin 1s linear infinite;
+                margin: 0 auto 20px;
+            "></div>
+            <p style="font-size: 18px; font-weight: 500;">Verificando sesion...</p>
+        </div>
+    </div>
+    
+    <style>
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+
+    <!-- CONTENIDO DEL DASHBOARD (Oculto por defecto) -->
+    <div id="dashboard-content" style="display: none;">
+        
+        <!-- NAVBAR -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <i class="fas fa-shield-halved"></i>
+                <span>Kalimotxo Dashboard</span>
+            </div>
+            <div class="navbar-user">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="username">Cargando...</span>
+                    <span id="userRole" class="role-badge">Cargando...</span>
+                </div>
+                <button class="btn-logout" id="logoutBtn">
+                    <i class="fas fa-sign-out-alt"></i>
+                    Cerrar sesion
+                </button>
+            </div>
+        </nav>
+
+        <!-- CONTENEDOR PRINCIPAL -->
+        <div class="dashboard-container">
+            <!-- SIDEBAR -->
+            <aside class="sidebar">
+                <ul class="sidebar-menu">
+                    <li class="menu-item active" data-section="hmi">
+                        <i class="fas fa-gauge-high"></i>
+                        <span>Panel HMI</span>
+                    </li>
+                    <li class="menu-item" data-section="users" id="menuUsers" style="display: none;">
+                        <i class="fas fa-users"></i>
+                        <span>Usuarios</span>
+                    </li>
+                    <li class="menu-item" data-section="vulnerabilities" id="menuVulnerabilities" style="display: none;">
+                        <i class="fas fa-bug"></i>
+                        <span>Vulnerabilidades</span>
+                    </li>
+                </ul>
+            </aside>
+
+            <!-- CONTENIDO PRINCIPAL -->
+            <main class="main-content">
+                
+                <!-- Mensajes de notificacion -->
+                <div id="message" class="message hidden"></div>
+
+                <!-- ===== SECCION HMI ===== -->
+                <section id="section-hmi" class="content-section active">
+                    <div class="section-header">
+                        <div>
+                            <h2><i class="fas fa-gauge-high"></i> Panel HMI - Monitoreo en Tiempo Real</h2>
+                            <p class="section-subtitle">Datos simulados de temperatura y humedad</p>
+                        </div>
+                    </div>
+
+                    <!-- Metricas HMI -->
+                    <div class="metrics-grid">
+                        <div class="metric-card temperature-card">
+                            <div class="metric-icon">
+                                <i class="fas fa-temperature-high"></i>
+                            </div>
+                            <div class="metric-content">
+                                <h3>Temperatura</h3>
+                                <div class="metric-value">
+                                    <span id="temperatureValue">--</span>
+                                    <span class="metric-unit">°C</span>
+                                </div>
+                                <div id="temperatureStatus" class="metric-status">Normal</div>
+                            </div>
+                        </div>
+
+                        <div class="metric-card humidity-card">
+                            <div class="metric-icon">
+                                <i class="fas fa-droplet"></i>
+                            </div>
+                            <div class="metric-content">
+                                <h3>Humedad</h3>
+                                <div class="metric-value">
+                                    <span id="humidityValue">--</span>
+                                    <span class="metric-unit">%</span>
+                                </div>
+                                <div id="humidityStatus" class="metric-status">Normal</div>
+                            </div>
+                        </div>
+
+                        <div class="metric-card status-card">
+                            <div class="metric-icon">
+                                <i class="fas fa-circle-check"></i>
+                            </div>
+                            <div class="metric-content">
+                                <h3>Estado del Sistema</h3>
+                                <div class="metric-value-text">Operativo</div>
+                                <div class="metric-status online">
+                                    <i class="fas fa-circle"></i>
+                                    En linea
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="metric-card update-card">
+                            <div class="metric-icon">
+                                <i class="fas fa-clock"></i>
+                            </div>
+                            <div class="metric-content">
+                                <h3>Ultima Actualizacion</h3>
+                                <div class="metric-value-text small" id="lastUpdate">--:--:--</div>
+                                <div class="metric-status">
+                                    <i class="fas fa-circle"></i>
+                                    Actualizando...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabla de lecturas recientes -->
+                    <div class="readings-table-container">
+                        <h3><i class="fas fa-list"></i> Lecturas Recientes</h3>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Hora</th>
+                                    <th>Temperatura (°C)</th>
+                                    <th>Humedad (%)</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="readingsTableBody">
+                                <tr><td colspan="4" style="text-align: center;">Cargando datos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- ===== SECCION USUARIOS ===== -->
+                <section id="section-users" class="content-section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-users"></i> Gestion de Usuarios</h2>
+                        <div class="header-actions">
+                            <button class="btn btn-primary" onclick="showCreateUserModal()">
+                                <i class="fas fa-user-plus"></i>
+                                Crear Usuario
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Loading spinner -->
+                    <div id="usersLoading" class="loading" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        Cargando usuarios...
+                    </div>
+
+                    <!-- Tabla de usuarios -->
+                    <div id="usersTable" class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Email</th>
+                                    <th>Nombre Completo</th>
+                                    <th>Roles</th>
+                                    <th>Estado</th>
+                                    <th>Fecha Registro</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersBody">
+                                <tr><td colspan="7" style="text-align: center;">Cargando usuarios...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Paginacion -->
+                    <div id="usersPagination" class="pagination" style="display: none;">
+                        <button class="btn-pagination" id="usersPrevBtn" onclick="changeUsersPagination(-1)">
+                            <i class="fas fa-chevron-left"></i> Anterior
+                        </button>
+                        <span class="page-info" id="usersPageInfo">Pagina 1 de 1</span>
+                        <button class="btn-pagination" id="usersNextBtn" onclick="changeUsersPagination(1)">
+                            Siguiente <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- ===== SECCION VULNERABILIDADES ===== -->
+                <section id="section-vulnerabilities" class="content-section">
+                    <div class="section-header">
+                        <div>
+                            <h2><i class="fas fa-bug"></i> Gestion de Vulnerabilidades</h2>
+                            <p class="info-box">
+                                <i class="fas fa-info-circle"></i>
+                                Crea vulnerabilidades manualmente o importa desde JSON.
+                            </p>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn-primary" onclick="showImportVulnModal()">
+                                <i class="fas fa-file-import"></i> Importar JSON
+                            </button>
+                            <button class="btn-primary" onclick="showCreateVulnModal()">
+                                <i class="fas fa-plus"></i> Crear Vulnerabilidad
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Loading spinner -->
+                    <div id="vulnLoading" class="loading" style="display: none;">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        Cargando vulnerabilidades...
+                    </div>
+
+                    <!-- Tabla de vulnerabilidades -->
+                    <table id="vulnTable" class="data-table" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Titulo</th>
+                                <th>Dispositivo</th>
+                                <th>MAC</th>
+                                <th>CVSS</th>
+                                <th>Severidad</th>
+                                <th>Tipo</th>
+                                <th>Detectado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vulnBody"></tbody>
+                    </table>
+                </section>
+
+            </main>
+        </div>
+
+        <!-- ===== MODALES ===== -->
+        
+        <!-- Modal Crear Usuario -->
+        <div id="createUserModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-user-plus"></i> Crear Nuevo Usuario</h3>
+                    <button class="modal-close" onclick="closeCreateUserModal()">&times;</button>
+                </div>
+                <form id="createUserForm" class="modal-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Username *</label>
+                            <input type="text" id="newUsername" name="username" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email *</label>
+                            <input type="email" id="newEmail" name="email" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Nombre</label>
+                            <input type="text" id="newFirstName" name="first_name">
+                        </div>
+                        <div class="form-group">
+                            <label>Apellido</label>
+                            <input type="text" id="newLastName" name="last_name">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Contraseña * (minimo 12 caracteres)</label>
+                        <input type="password" id="newPassword" name="password" required minlength="12">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirmar Contraseña *</label>
+                        <input type="password" id="newPasswordConfirm" required minlength="12">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeCreateUserModal()">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Crear Usuario
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Crear Vulnerabilidad -->
+        <div id="createVulnModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-plus"></i> Crear Vulnerabilidad</h3>
+                    <button class="modal-close" onclick="closeCreateVulnModal()">&times;</button>
+                </div>
+                <form id="createVulnForm" class="modal-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>ID Vulnerabilidad *</label>
+                            <input type="text" id="vulnId" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Titulo *</label>
+                            <input type="text" id="vulnTitle" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>IP Dispositivo *</label>
+                            <input type="text" id="vulnIp" required placeholder="192.168.1.100">
+                        </div>
+                        <div class="form-group">
+                            <label>Subnet *</label>
+                            <input type="text" id="vulnSubnet" required placeholder="192.168.1.0/24">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>MAC Address *</label>
+                            <input type="text" id="vulnMac" required placeholder="AA:BB:CC:DD:EE:FF">
+                        </div>
+                        <div class="form-group">
+                            <label>CVSS Score *</label>
+                            <input type="number" id="vulnCvss" required min="0" max="10" step="0.1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Severidad *</label>
+                            <select id="vulnSeverity" required>
+                                <option value="">Seleccionar...</option>
+                                <option value="Critical">Critical</option>
+                                <option value="High">High</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Low">Low</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>CVE ID</label>
+                            <input type="text" id="vulnCve" placeholder="CVE-2024-1234">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tipo de Vulnerabilidad *</label>
+                            <input type="text" id="vulnType" required placeholder="SQL Injection">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha Deteccion *</label>
+                            <input type="datetime-local" id="vulnDetectedAt" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeCreateVulnModal()">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Crear
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal: Importar JSON -->
+        <div id="importVulnModal" class="modal">
+            <div class="modal-content" style="max-width: 700px;">
+                <div class="modal-header">
+                    <h3><i class="fas fa-file-import"></i> Importar Vulnerabilidades desde JSON</h3>
+                    <span class="modal-close" onclick="closeImportVulnModal()">&times;</span>
+                </div>
+                
+                <div class="modal-body" style="padding: 24px;">
+                    <!-- Area de carga de archivo -->
+                    <div class="form-group">
+                        <label>Seleccionar archivo JSON</label>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <input type="file" id="jsonFileInput" accept=".json" style="flex: 1;">
+                            <button class="btn-secondary" onclick="clearJsonFile()">
+                                <i class="fas fa-times"></i> Limpiar
+                            </button>
+                        </div>
+                        <small style="color: #718096; display: block; margin-top: 5px;">
+                            Selecciona un archivo JSON valido con la estructura de vulnerabilidades
+                        </small>
+                    </div>
+                    
+                    <!-- Vista previa del JSON -->
+                    <div class="form-group">
+                        <label>Vista previa del JSON</label>
+                        <textarea id="jsonPreview" 
+                                  rows="10" 
+                                  placeholder="El contenido del archivo se mostrara aqui..."
+                                  style="font-family: 'Courier New', monospace; font-size: 12px; background: #f7fafc; width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                        </textarea>
+                    </div>
+                    
+                    <!-- Resultado de validacion -->
+                    <div id="jsonValidationResult" style="display: none; margin-top: 15px;"></div>
+                    
+                    <!-- Formato esperado (colapsable) -->
+                    <details style="margin-top: 15px; padding: 15px; background: #f7fafc; border-radius: 8px;">
+                        <summary style="cursor: pointer; font-weight: 600; color: #4a5568;">
+                            <i class="fas fa-question-circle"></i> Ver formato esperado del JSON
+                        </summary>
+                        <pre style="margin-top: 10px; font-size: 12px; overflow-x: auto; background: #fff; padding: 10px; border-radius: 4px;">
+[
+  {
+    "vuln_id": "VULN-2024-001",
+    "title": "SQL Injection en login",
+    "device_ip": "192.168.1.100",
+    "device_subnet": "192.168.1.0/24",
+    "device_mac": "AA:BB:CC:DD:EE:FF",
+    "cvss_score": 9.8,
+    "severity": "Critical",
+    "cve_id": "CVE-2024-1234",
+    "vuln_type": "SQL Injection",
+    "detected_at": "2025-12-15T10:00:00Z"
+  }
+]</pre>
+                    </details>
+                </div>
+                
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeImportVulnModal()">Cancelar</button>
+                    <button id="btnValidateJson" class="btn-primary" onclick="validateJsonFile()">
+                        <i class="fas fa-check-circle"></i> Validar JSON
+                    </button>
+                    <button id="btnImportJson" class="btn-primary" onclick="importJsonFile()" style="display: none;" disabled>
+                        <i class="fas fa-upload"></i> Importar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>
